@@ -1,6 +1,6 @@
 import Kanji from "../models/Kanji.js";
 import { RADICALS_214, RADICAL_PALETTE, findRadicalByChar } from "../data/radicals214.js";
-import { withGeminiRotation, GEMINI_FLASH_MODELS } from "./geminiClient.js";
+import { generateWithGeminiOrGroq } from "./geminiClient.js";
 
 export interface DecomposedRadical {
   radical: string;
@@ -125,35 +125,10 @@ Chỉ trả về JSON hợp lệ.
 `;
 
     try {
-      const text = await withGeminiRotation(async (client) => {
-        const models = GEMINI_FLASH_MODELS;
-        let lastErr: any;
-        for (const m of models) {
-          try {
-            const model = client.getGenerativeModel({
-              model: m,
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.1,
-              },
-            });
-            const res = await Promise.race([
-              model.generateContent(prompt),
-              new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error(`Timeout 8s on ${m}`)), 8000)
-              ),
-            ]);
-            const out = res.response.text();
-            if (out) return out;
-          } catch (e: any) {
-            lastErr = e;
-            // Nếu là lỗi 429/quota, ném ra ngoài để withGeminiRotation xoay sang key khác
-            if (String(e?.message || "").includes("429") || String(e?.message || "").toLowerCase().includes("quota")) {
-              throw e;
-            }
-          }
-        }
-        throw lastErr || new Error("Không thể phân tích bộ thủ");
+      const text = await generateWithGeminiOrGroq(prompt, {
+        json: true,
+        temperature: 0.1,
+        timeoutMs: 8000,
       });
 
       const cleaned = text.replace(/```json/gi, "").replace(/```/g, "").trim();

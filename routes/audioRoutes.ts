@@ -73,7 +73,7 @@ router.post("/translate-text", optionalAuth, async (req, res) => {
       return res.status(400).json({ success: false, error: "Vui lòng nhập hoặc dán nội dung cần dịch." });
     }
 
-    const { withGeminiRotation, GEMINI_FLASH_MODELS } = await import("../utils/geminiClient.js");
+    const { generateWithGeminiOrGroq } = await import("../utils/geminiClient.js");
     const prompt = `
 Bạn là hệ thống dịch thuật và phát âm tiếng Trung Phồn Thể (繁體中文 - Đài Loan/TOCFL) ⇄ Tiếng Việt chuẩn xác như Google Dịch.
 Nhiệm vụ: Phân tích và dịch đoạn văn bản sau (từ đơn, câu hoặc đoạn văn):
@@ -106,30 +106,7 @@ TRẢ VỀ JSON THUẦN HỢP LỆ THEO SCHEMA:
 Chỉ trả về JSON hợp lệ, không thêm markdown.
 `;
 
-    const aiText = await withGeminiRotation(async (client) => {
-      const models = GEMINI_FLASH_MODELS;
-      let lastErr: any;
-      for (const m of models) {
-        try {
-          const model = client.getGenerativeModel({
-            model: m,
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.2,
-            },
-          });
-          const out = await model.generateContent(prompt);
-          const txt = out.response.text();
-          if (txt) return txt;
-        } catch (err: any) {
-          lastErr = err;
-          if (String(err?.message || "").includes("429") || String(err?.message || "").toLowerCase().includes("quota")) {
-            throw err;
-          }
-        }
-      }
-      throw lastErr || new Error("Không thể kết nối AI dịch thuật.");
-    });
+    const aiText = await generateWithGeminiOrGroq(prompt, { json: true, temperature: 0.2 });
 
     const cleaned = aiText.replace(/```json/gi, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(cleaned);

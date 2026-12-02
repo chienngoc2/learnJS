@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import { withGeminiRotation, GEMINI_FLASH_MODELS } from "./geminiClient.js";
+import { generateWithGeminiOrGroq } from "./geminiClient.js";
 
 dotenv.config();
 
@@ -392,34 +392,10 @@ Trả về định dạng JSON thuần hợp lệ theo schema:
 Chỉ trả về JSON hợp lệ, không giải thích gì thêm.
 `;
 
-    const text = await withGeminiRotation(async (client) => {
-      const models = GEMINI_FLASH_MODELS;
-      let lastErr: any;
-      for (const m of models) {
-        try {
-          const model = client.getGenerativeModel({
-            model: m,
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.15,
-            },
-          });
-          const aiRes = await Promise.race([
-            model.generateContent(prompt),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error(`Timeout 8s on ${m}`)), 8000)
-            ),
-          ]);
-          const out = aiRes.response.text();
-          if (out) return out;
-        } catch (e: any) {
-          lastErr = e;
-          if (String(e?.message || "").includes("429") || String(e?.message || "").toLowerCase().includes("quota")) {
-            throw e;
-          }
-        }
-      }
-      throw lastErr || new Error("Không thể lấy insights");
+    const text = await generateWithGeminiOrGroq(prompt, {
+      json: true,
+      temperature: 0.15,
+      timeoutMs: 8000,
     });
     const cleaned = text.replace(/```json/gi, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(cleaned);

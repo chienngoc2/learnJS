@@ -5,7 +5,7 @@ import VocabList from "../models/VocabList.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { ValidationError, NotFoundError } from "../utils/errors.js";
 import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
-import { withGeminiRotation, GEMINI_FLASH_MODELS } from "../utils/geminiClient.js";
+import { generateWithGeminiOrGroq } from "../utils/geminiClient.js";
 import { upsertSharedVocabBatch } from "../utils/sharedVocabService.js";
 
 /**
@@ -187,30 +187,7 @@ YÊU CẦU TRÍCH XUẤT CHÍNH XÁC:
 BẮT BUỘC trả về JSON thuần hợp lệ theo đúng schema trên, không kèm markdown.
 `;
 
-  const aiText = await withGeminiRotation(async (client) => {
-    const models = GEMINI_FLASH_MODELS;
-    let lastErr: any;
-    for (const m of models) {
-      try {
-        const model = client.getGenerativeModel({
-          model: m,
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.2,
-          },
-        });
-        const out = await model.generateContent(prompt);
-        const txt = out.response.text();
-        if (txt) return txt;
-      } catch (err: any) {
-        lastErr = err;
-        if (String(err?.message || "").includes("429") || String(err?.message || "").toLowerCase().includes("quota")) {
-          throw err;
-        }
-      }
-    }
-    throw lastErr || new Error("Không thể phân tích bài đọc lúc này.");
-  });
+  const aiText = await generateWithGeminiOrGroq(prompt, { json: true, temperature: 0.2 });
 
   const cleaned = aiText.replace(/```json/gi, "").replace(/```/g, "").trim();
   const parsed = JSON.parse(cleaned);

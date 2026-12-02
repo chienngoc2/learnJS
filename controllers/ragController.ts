@@ -4,7 +4,7 @@ import type { Request, Response } from "express";
 import { Pinecone } from "@pinecone-database/pinecone";
 import VocabList from "../models/VocabList.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
-import { withGeminiRotation, GEMINI_FLASH_MODELS } from "../utils/geminiClient.js";
+import { generateWithGeminiOrGroq } from "../utils/geminiClient.js";
 
 // 1. Định nghĩa Interface cho Request Body để TypeScript quản lý chặt chẽ
 interface QuizRequestBody {
@@ -74,24 +74,8 @@ export const generateQuizByTopic = asyncHandler(async (
     Yêu cầu cụ thể của học viên: ${userMessage}
   `;
 
-  // Gọi Gemini sinh câu trả lời cuối cùng (tự động xoay khóa nếu hết quota & fallback model)
-  const replyText = await withGeminiRotation(async (client) => {
-    let lastErr: any;
-    for (const m of GEMINI_FLASH_MODELS) {
-      try {
-        const chatModel = client.getGenerativeModel({ model: m });
-        const aiResult = await chatModel.generateContent(finalPrompt);
-        const txt = aiResult.response.text();
-        if (txt) return txt;
-      } catch (err: any) {
-        lastErr = err;
-        if (String(err?.message || "").includes("429") || String(err?.message || "").toLowerCase().includes("quota")) {
-          throw err;
-        }
-      }
-    }
-    throw lastErr || new Error("Không thể sinh câu trả lời lúc này.");
-  });
+  // Gọi Gemini sinh câu trả lời cuối cùng (tự động xoay khóa + fallback sang Groq nếu lỗi/chặn vùng)
+  const replyText = await generateWithGeminiOrGroq(finalPrompt, { json: false, temperature: 0.5 });
 
   res.status(200).json({
     success: true,
