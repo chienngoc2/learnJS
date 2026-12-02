@@ -1,6 +1,6 @@
 import Kanji from "../models/Kanji.js";
 import { RADICALS_214, RADICAL_PALETTE, findRadicalByChar } from "../data/radicals214.js";
-import { withGeminiRotation } from "./geminiClient.js";
+import { withGeminiRotation, GEMINI_FLASH_MODELS } from "./geminiClient.js";
 
 export interface DecomposedRadical {
   radical: string;
@@ -126,7 +126,7 @@ Chỉ trả về JSON hợp lệ.
 
     try {
       const text = await withGeminiRotation(async (client) => {
-        const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+        const models = GEMINI_FLASH_MODELS;
         let lastErr: any;
         for (const m of models) {
           try {

@@ -73,7 +73,7 @@ router.post("/translate-text", optionalAuth, async (req, res) => {
       return res.status(400).json({ success: false, error: "Vui lòng nhập hoặc dán nội dung cần dịch." });
     }
 
-    const { withGeminiRotation } = await import("../utils/geminiClient.js");
+    const { withGeminiRotation, GEMINI_FLASH_MODELS } = await import("../utils/geminiClient.js");
     const prompt = `
 Bạn là hệ thống dịch thuật và phát âm tiếng Trung Phồn Thể (繁體中文 - Đài Loan/TOCFL) ⇄ Tiếng Việt chuẩn xác như Google Dịch.
 Nhiệm vụ: Phân tích và dịch đoạn văn bản sau (từ đơn, câu hoặc đoạn văn):
@@ -107,7 +107,7 @@ Chỉ trả về JSON hợp lệ, không thêm markdown.
 `;
 
     const aiText = await withGeminiRotation(async (client) => {
-      const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+      const models = GEMINI_FLASH_MODELS;
       let lastErr: any;
       for (const m of models) {
         try {

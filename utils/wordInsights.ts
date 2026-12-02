@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import { withGeminiRotation } from "./geminiClient.js";
+import { withGeminiRotation, GEMINI_FLASH_MODELS } from "./geminiClient.js";
 
 dotenv.config();
 
@@ -393,7 +393,7 @@ Chỉ trả về JSON hợp lệ, không giải thích gì thêm.
 `;
 
     const text = await withGeminiRotation(async (client) => {
-      const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+      const models = GEMINI_FLASH_MODELS;
       let lastErr: any;
       for (const m of models) {
         try {

@@ -95,6 +95,12 @@ export async function withGeminiRotation<T>(
   throw lastError || new Error("Tất cả Gemini API key đều đã hết hạn mức.");
 }
 
+export const GEMINI_FLASH_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-3-flash-preview",
+] as const;
+
 export function getGeminiKeyCount(): number {
   return getConfiguredGeminiKeys().length;
 }

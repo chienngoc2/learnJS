@@ -1,7 +1,7 @@
 import { Groq } from "groq-sdk";
 import dotenv from "dotenv";
 import path from "path";
-import { withGeminiRotation } from "./geminiClient.js";
+import { withGeminiRotation, GEMINI_FLASH_MODELS } from "./geminiClient.js";
 
 dotenv.config();
 
@@ -131,14 +131,7 @@ Chỉ trả về JSON hợp lệ, không thêm bất kỳ văn bản markdown ha
     },
   };
 
-  const CANDIDATE_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-flash-lite-latest",
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-  ];
+  const CANDIDATE_MODELS = GEMINI_FLASH_MODELS;
 
   let lastError: any = null;
   let responseText = "";

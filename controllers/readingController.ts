@@ -5,7 +5,7 @@ import VocabList from "../models/VocabList.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { ValidationError, NotFoundError } from "../utils/errors.js";
 import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
-import { withGeminiRotation } from "../utils/geminiClient.js";
+import { withGeminiRotation, GEMINI_FLASH_MODELS } from "../utils/geminiClient.js";
 import { upsertSharedVocabBatch } from "../utils/sharedVocabService.js";
 
 /**
@@ -188,7 +188,7 @@ BẮT BUỘC trả về JSON thuần hợp lệ theo đúng schema trên, không
 `;
 
   const aiText = await withGeminiRotation(async (client) => {
-    const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"];
+    const models = GEMINI_FLASH_MODELS;
     let lastErr: any;
     for (const m of models) {
       try {
