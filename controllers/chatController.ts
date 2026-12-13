@@ -194,7 +194,7 @@ Quy tắc:
       { role: "system", content: systemPrompt },
       ...compressedMessages
     ],
-    model: "llama-3.3-70b-versatile",
+    model: "qwen/qwen3.8-27b",
     temperature: 0.2,
     max_tokens: 512,
   });
@@ -331,7 +331,7 @@ HÃY ĐÁNH GIÁ VÀ TRẢ VỀ JSON DUY NHẤT VỚI CẤU TRÚC:
 
     const completion = await groq.chat.completions.create({
       messages: [{ role: "system", content: evaluationPrompt }],
-      model: "llama-3.3-70b-versatile",
+      model: "qwen/qwen3.8-27b",
       temperature: 0.1,
       response_format: { type: "json_object" },
     });
@@ -427,7 +427,7 @@ TRẢ VỀ JSON:
 }`
       }
     ],
-    model: "llama-3.3-70b-versatile", 
+    model: "qwen/qwen3.8-27b", 
     temperature: 0.3, 
     response_format: { type: "json_object" } 
   });
@@ -458,7 +458,7 @@ export const getDailySuggestion = asyncHandler(async (
 
   const chatCompletion = await groq.chat.completions.create({
     messages: [{ role: "system", content: systemPrompt }],
-    model: "llama-3.3-70b-versatile",
+    model: "qwen/qwen3.8-27b",
     temperature: 0.6,
   });
 
