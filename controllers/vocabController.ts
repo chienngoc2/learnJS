@@ -1002,3 +1002,67 @@ export const getPriorityWords = asyncHandler(async (req: Request, res: Response)
     listId: reviewList._id,
   });
 });
+
+// @desc    AI phân tích 1 hoặc nhiều từ (tiếng Trung hoặc tiếng Việt) -> Phồn Thể, Pinyin, Nghĩa, Ví dụ
+// @route   POST /api/vocab/ai-analyze-words
+export const aiAnalyzeWords = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const rawInput = String(req.body?.input || "").trim();
+  if (!rawInput) {
+    res.status(400).json({ success: false, error: "Vui lòng nhập ít nhất 1 từ tiếng Trung hoặc tiếng Việt." });
+    return;
+  }
+
+  const { generateWithGeminiOrGroq } = await import("../utils/geminiClient.js");
+  const prompt = `
+Bạn là giáo viên tiếng Trung Phồn Thể (Đài Loan / TOCFL).
+Người dùng nhập 1 hoặc nhiều từ/cụm từ (có thể là tiếng Trung Giản/Phồn thể hoặc tiếng Việt, cách nhau bởi xuống dòng, dấu phẩy hoặc chấm phẩy):
+"""
+${rawInput}
+"""
+
+Với MỖI từ/cụm từ người dùng nhập:
+- Nếu là tiếng Việt: dịch sang từ tiếng Trung PHỒN THỂ tự nhiên hay dùng ở Đài Loan.
+- Nếu là tiếng Trung: chuẩn hóa sang chữ PHỒN THỂ.
+- Cung cấp: "word" (Phồn Thể), "pinyin" (có dấu thanh điệu), "meaning" (nghĩa tiếng Việt ngắn gọn, rõ), "tocfl" (1 trong: "TOCFL A1", "TOCFL A2", "TOCFL B1", "TOCFL B2", "TOCFL C1"), "topic" (1 trong: "Cá nhân & Gia đình", "Giao tiếp & Xã hội", "Đời sống hàng ngày", "Ẩm thực", "Mua sắm", "Nhà cửa & Môi trường", "Du lịch & Giao thông", "Giáo dục & Học tập", "Công việc", "Giải trí & Thể thao", "Sức khỏe & Y tế", "Từ nối & Khác"), và mảng "examples" gồm 1-2 câu ví dụ giao tiếp hay dùng ("cn" Phồn Thể + "vn" tiếng Việt).
+
+TRẢ VỀ JSON THUẦN HỢP LỆ:
+{
+  "words": [
+    {
+      "word": "學習",
+      "pinyin": "xuéxí",
+      "meaning": "học tập",
+      "tocfl": "TOCFL A1",
+      "topic": "Giáo dục & Học tập",
+      "examples": [
+        { "cn": "我每天學習中文。", "vn": "Mỗi ngày tôi đều học tiếng Trung." }
+      ]
+    }
+  ]
+}
+Chỉ trả về JSON hợp lệ, không markdown.
+`;
+
+  const aiText = await generateWithGeminiOrGroq(prompt, { json: true, temperature: 0.2 });
+  const cleaned = aiText.replace(/```json/gi, "").replace(/```/g, "").trim();
+  const parsed = JSON.parse(cleaned);
+  const items = Array.isArray(parsed?.words)
+    ? parsed.words
+        .map((w: any) => ({
+          word: String(w?.word || "").trim(),
+          pinyin: String(w?.pinyin || "").trim(),
+          meaning: String(w?.meaning || "").trim(),
+          tocfl: String(w?.tocfl || "TOCFL A2").trim(),
+          topic: String(w?.topic || "Từ nối & Khác").trim(),
+          examples: Array.isArray(w?.examples)
+            ? w.examples
+                .map((e: any) => ({ cn: String(e?.cn || "").trim(), vn: String(e?.vn || "").trim() }))
+                .filter((e: any) => e.cn && e.vn)
+                .slice(0, 2)
+            : [],
+        }))
+        .filter((w: any) => w.word && w.meaning)
+    : [];
+
+  res.json({ success: true, data: items });
+});

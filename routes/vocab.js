@@ -18,6 +18,7 @@ import {
   togglePriorityWord,
   removePriorityWord,
   getPriorityWords,
+  aiAnalyzeWords,
 } from "../controllers/vocabController.js";
 import { protect, authorize, optionalAuth } from "../middleware/authMiddleware.js";
 
@@ -37,6 +38,7 @@ router.post("/priority/toggle", optionalAuth, togglePriorityWord);
 router.post("/priority/remove", optionalAuth, removePriorityWord);
 
 // 📚 Quản lý từ vựng & ngữ pháp
+router.post("/ai-analyze-words", optionalAuth, aiAnalyzeWords);
 router.post("/save-review", optionalAuth, saveReviewList);
 router.post("/save", optionalAuth, createList);
 router.put("/update/:id", optionalAuth, updateList);
