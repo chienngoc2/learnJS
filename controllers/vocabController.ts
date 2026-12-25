@@ -1023,7 +1023,13 @@ ${rawInput}
 Với MỖI từ/cụm từ người dùng nhập:
 - Nếu là tiếng Việt: dịch sang từ tiếng Trung PHỒN THỂ tự nhiên hay dùng ở Đài Loan.
 - Nếu là tiếng Trung: chuẩn hóa sang chữ PHỒN THỂ.
-- Cung cấp: "word" (Phồn Thể), "pinyin" (có dấu thanh điệu), "meaning" (nghĩa tiếng Việt ngắn gọn, rõ), "tocfl" (1 trong: "TOCFL A1", "TOCFL A2", "TOCFL B1", "TOCFL B2", "TOCFL C1"), "topic" (1 trong: "Cá nhân & Gia đình", "Giao tiếp & Xã hội", "Đời sống hàng ngày", "Ẩm thực", "Mua sắm", "Nhà cửa & Môi trường", "Du lịch & Giao thông", "Giáo dục & Học tập", "Công việc", "Giải trí & Thể thao", "Sức khỏe & Y tế", "Từ nối & Khác"), và mảng "examples" gồm 1-2 câu ví dụ giao tiếp hay dùng ("cn" Phồn Thể + "vn" tiếng Việt).
+- Cung cấp ĐẦY ĐỦ:
+  + "word": chữ Phồn Thể
+  + "pinyin": có dấu thanh điệu chuẩn
+  + "meaning": nghĩa tiếng Việt ngắn gọn, rõ
+  + "tocfl": 1 trong ["TOCFL A1", "TOCFL A2", "TOCFL B1", "TOCFL B2", "TOCFL C1"]
+  + "topic": 1 trong ["Từ nối", "Cá nhân & Gia đình", "Giao tiếp & Xã hội", "Đời sống hàng ngày", "Ẩm thực", "Mua sắm", "Nhà cửa & Môi trường", "Du lịch & Giao thông", "Giáo dục & Học tập", "Công việc", "Giải trí & Thể thao", "Sức khỏe & Y tế", "Tính chất & Chung"]
+  + "examples": BẮT BUỘC 100% MỖI TỪ phải có ít nhất 1-2 câu ví dụ giao tiếp hay dùng, mỗi câu có đủ "cn" (Phồn Thể) và "vn" (tiếng Việt). TUYỆT ĐỐI KHÔNG ĐỂ "examples" RỖNG [].
 
 TRẢ VỀ JSON THUẦN HỢP LỆ:
 {
@@ -1043,26 +1049,57 @@ TRẢ VỀ JSON THUẦN HỢP LỆ:
 Chỉ trả về JSON hợp lệ, không markdown.
 `;
 
+  const extractExamples = (raw: any): { cn: string; vn: string }[] => {
+    const arr = Array.isArray(raw?.examples)
+      ? raw.examples
+      : raw?.example
+      ? [raw.example]
+      : [];
+    return arr
+      .map((e: any) => ({
+        cn: String(e?.cn || e?.zh || e?.chinese || "").trim(),
+        vn: String(e?.vn || e?.vi || e?.vietnamese || "").trim(),
+      }))
+      .filter((e: any) => e.cn && e.vn)
+      .slice(0, 2);
+  };
+
   const aiText = await generateWithGeminiOrGroq(prompt, { json: true, temperature: 0.2 });
   const cleaned = aiText.replace(/```json/gi, "").replace(/```/g, "").trim();
   const parsed = JSON.parse(cleaned);
-  const items = Array.isArray(parsed?.words)
+  const items: any[] = Array.isArray(parsed?.words)
     ? parsed.words
         .map((w: any) => ({
           word: String(w?.word || "").trim(),
           pinyin: String(w?.pinyin || "").trim(),
           meaning: String(w?.meaning || "").trim(),
           tocfl: String(w?.tocfl || "TOCFL A2").trim(),
-          topic: String(w?.topic || "Từ nối & Khác").trim(),
-          examples: Array.isArray(w?.examples)
-            ? w.examples
-                .map((e: any) => ({ cn: String(e?.cn || "").trim(), vn: String(e?.vn || "").trim() }))
-                .filter((e: any) => e.cn && e.vn)
-                .slice(0, 2)
-            : [],
+          topic: String(w?.topic || "Tính chất & Chung").trim(),
+          examples: extractExamples(w),
         }))
         .filter((w: any) => w.word && w.meaning)
     : [];
+
+  // Nếu có bất kỳ từ nào bị AI bỏ sót ví dụ -> gọi bổ sung ngay để đảm bảo 100% từ đều có ví dụ
+  const missingEx = items.filter((w) => w.examples.length === 0);
+  if (missingEx.length > 0) {
+    try {
+      const fixPrompt = `Tạo 1 câu ví dụ tiếng Trung Phồn Thể ngắn gọn, tự nhiên + dịch tiếng Việt cho TỪNG từ sau.
+Trả về JSON dạng {"examples": {"từ": {"cn": "...", "vn": "..."}}} không markdown:
+${missingEx.map((w) => `${w.word} (${w.meaning})`).join("\n")}`;
+      const fixText = await generateWithGeminiOrGroq(fixPrompt, { json: true, temperature: 0.2 });
+      const fixParsed = JSON.parse(fixText.replace(/```json/gi, "").replace(/```/g, "").trim());
+      const map = fixParsed?.examples || fixParsed || {};
+      for (const item of missingEx) {
+        const hit = map[item.word];
+        const cn = String(hit?.cn || hit?.zh || "").trim();
+        const vn = String(hit?.vn || hit?.vi || "").trim();
+        if (cn && vn) item.examples = [{ cn, vn }];
+      }
+    } catch {
+      // ignore fallback error
+    }
+  }
 
   res.json({ success: true, data: items });
 });
