@@ -1029,19 +1029,34 @@ Với MỖI từ/cụm từ người dùng nhập:
   + "meaning": nghĩa tiếng Việt ngắn gọn, rõ
   + "tocfl": 1 trong ["TOCFL A1", "TOCFL A2", "TOCFL B1", "TOCFL B2", "TOCFL C1"]
   + "topic": 1 trong ["Từ nối", "Cá nhân & Gia đình", "Giao tiếp & Xã hội", "Đời sống hàng ngày", "Ẩm thực", "Mua sắm", "Nhà cửa & Môi trường", "Du lịch & Giao thông", "Giáo dục & Học tập", "Công việc", "Giải trí & Thể thao", "Sức khỏe & Y tế", "Tính chất & Chung"]
-  + "examples": BẮT BUỘC 100% MỖI TỪ phải có ít nhất 1-2 câu ví dụ giao tiếp hay dùng, mỗi câu có đủ "cn" (Phồn Thể) và "vn" (tiếng Việt). TUYỆT ĐỐI KHÔNG ĐỂ "examples" RỖNG [].
+  + "examples": QUY TẮC BẮT BUỘC:
+    1) MẶC ĐỊNH mỗi từ CHỈ TẠO ĐÚNG 1 VÍ DỤ duy nhất (mảng gồm 1 phần tử).
+    2) CHỈ tạo 2-3 phần tử KHI VÀ CHỈ KHI từ đó thực sự có NHIỀU NGHĨA / NHIỀU CÁCH DÙNG KHÁC HẲN NHAU trong các ngữ cảnh khác nhau (ví dụ: 花 = 1. bông hoa / 2. tiêu tốn tiền, thời gian; 打 = 1. đánh / 2. gọi điện; 就 = 1. thì, liền / 2. đã sớm).
+    3) TUYỆT ĐỐI KHÔNG tạo 2 ví dụ cho cùng 1 nghĩa giống nhau (ví dụ: 加薪 chỉ có nghĩa "tăng lương" -> CHỈ 1 ví dụ; 保險 chỉ có nghĩa "bảo hiểm" -> CHỈ 1 ví dụ).
+    4) Mỗi phần tử trong "examples" gồm: "meaning" (nghĩa riêng của cách dùng đó), "cn" (câu ví dụ Phồn Thể), "vn" (dịch tiếng Việt). Không bao giờ để "examples" rỗng [].
 
 TRẢ VỀ JSON THUẦN HỢP LỆ:
 {
   "words": [
     {
-      "word": "學習",
-      "pinyin": "xuéxí",
-      "meaning": "học tập",
-      "tocfl": "TOCFL A1",
-      "topic": "Giáo dục & Học tập",
+      "word": "加薪",
+      "pinyin": "jiāxīn",
+      "meaning": "tăng lương",
+      "tocfl": "TOCFL B1",
+      "topic": "Công việc",
       "examples": [
-        { "cn": "我每天學習中文。", "vn": "Mỗi ngày tôi đều học tiếng Trung." }
+        { "meaning": "tăng lương", "cn": "老闆今年幫大家加薪了。", "vn": "Ông chủ năm nay đã tăng lương cho mọi người." }
+      ]
+    },
+    {
+      "word": "花",
+      "pinyin": "huā",
+      "meaning": "bông hoa; tiêu tốn",
+      "tocfl": "TOCFL A1",
+      "topic": "Nhà cửa & Môi trường",
+      "examples": [
+        { "meaning": "bông hoa", "cn": "這朵花很漂亮。", "vn": "Bông hoa này rất đẹp." },
+        { "meaning": "tiêu tốn (tiền, thời gian)", "cn": "這件事花了我很多時間。", "vn": "Việc này tốn của tôi rất nhiều thời gian." }
       ]
     }
   ]
@@ -1049,19 +1064,38 @@ TRẢ VỀ JSON THUẦN HỢP LỆ:
 Chỉ trả về JSON hợp lệ, không markdown.
 `;
 
-  const extractExamples = (raw: any): { cn: string; vn: string }[] => {
+  const normMeaningKey = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFC")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+
+  const extractExamples = (raw: any, baseMeaning: string): { meaning: string; cn: string; vn: string }[] => {
     const arr = Array.isArray(raw?.examples)
       ? raw.examples
       : raw?.example
       ? [raw.example]
       : [];
-    return arr
+    const cleanedList = arr
       .map((e: any) => ({
+        meaning: String(e?.meaning || baseMeaning || "").trim(),
         cn: String(e?.cn || e?.zh || e?.chinese || "").trim(),
         vn: String(e?.vn || e?.vi || e?.vietnamese || "").trim(),
       }))
-      .filter((e: any) => e.cn && e.vn)
-      .slice(0, 2);
+      .filter((e: any) => e.cn && e.vn);
+
+    // Chặn tuyệt đối trường hợp AI vẫn trả nhiều ví dụ nhưng trùng nghĩa
+    const deduped: { meaning: string; cn: string; vn: string }[] = [];
+    const seenMeaning = new Set<string>();
+    for (const ex of cleanedList) {
+      const key = normMeaningKey(ex.meaning || baseMeaning);
+      if (seenMeaning.has(key)) continue;
+      seenMeaning.add(key);
+      deduped.push(ex);
+      if (deduped.length >= 3) break;
+    }
+    return deduped;
   };
 
   const aiText = await generateWithGeminiOrGroq(prompt, { json: true, temperature: 0.2 });
@@ -1069,22 +1103,25 @@ Chỉ trả về JSON hợp lệ, không markdown.
   const parsed = JSON.parse(cleaned);
   const items: any[] = Array.isArray(parsed?.words)
     ? parsed.words
-        .map((w: any) => ({
-          word: String(w?.word || "").trim(),
-          pinyin: String(w?.pinyin || "").trim(),
-          meaning: String(w?.meaning || "").trim(),
-          tocfl: String(w?.tocfl || "TOCFL A2").trim(),
-          topic: String(w?.topic || "Tính chất & Chung").trim(),
-          examples: extractExamples(w),
-        }))
+        .map((w: any) => {
+          const baseMeaning = String(w?.meaning || "").trim();
+          return {
+            word: String(w?.word || "").trim(),
+            pinyin: String(w?.pinyin || "").trim(),
+            meaning: baseMeaning,
+            tocfl: String(w?.tocfl || "TOCFL A2").trim(),
+            topic: String(w?.topic || "Tính chất & Chung").trim(),
+            examples: extractExamples(w, baseMeaning),
+          };
+        })
         .filter((w: any) => w.word && w.meaning)
     : [];
 
-  // Nếu có bất kỳ từ nào bị AI bỏ sót ví dụ -> gọi bổ sung ngay để đảm bảo 100% từ đều có ví dụ
+  // Nếu có bất kỳ từ nào bị AI bỏ sót ví dụ -> gọi bổ sung đúng 1 ví dụ
   const missingEx = items.filter((w) => w.examples.length === 0);
   if (missingEx.length > 0) {
     try {
-      const fixPrompt = `Tạo 1 câu ví dụ tiếng Trung Phồn Thể ngắn gọn, tự nhiên + dịch tiếng Việt cho TỪNG từ sau.
+      const fixPrompt = `Tạo đúng 1 câu ví dụ tiếng Trung Phồn Thể ngắn gọn, tự nhiên + dịch tiếng Việt cho TỪNG từ sau.
 Trả về JSON dạng {"examples": {"từ": {"cn": "...", "vn": "..."}}} không markdown:
 ${missingEx.map((w) => `${w.word} (${w.meaning})`).join("\n")}`;
       const fixText = await generateWithGeminiOrGroq(fixPrompt, { json: true, temperature: 0.2 });
@@ -1094,7 +1131,7 @@ ${missingEx.map((w) => `${w.word} (${w.meaning})`).join("\n")}`;
         const hit = map[item.word];
         const cn = String(hit?.cn || hit?.zh || "").trim();
         const vn = String(hit?.vn || hit?.vi || "").trim();
-        if (cn && vn) item.examples = [{ cn, vn }];
+        if (cn && vn) item.examples = [{ meaning: item.meaning, cn, vn }];
       }
     } catch {
       // ignore fallback error
